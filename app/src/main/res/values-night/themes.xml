@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.SyyIly" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#D2E8D5</item>
+    </style>
+</resources>
