@@ -5,6 +5,8 @@ import com.syyily.app.data.sound.SoundPlaybackEngine
 import com.syyily.app.data.sound.SoundPlayer
 import com.syyily.app.data.sound.SoundPlayerFactory
 import com.syyily.app.domain.model.CapturedNotification
+import com.syyily.app.domain.model.MatchedCondition
+import com.syyily.app.domain.model.RuleMatchEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,12 +23,67 @@ class NotificationRuleEventProcessorTest {
             },
         )
 
-        assertEquals(listOf(SOUND_ONE), processor.onNotificationPosted(notification()))
+        assertEquals(listOf(SOUND_ONE), sounds(processor.onNotificationPosted(notification())))
         assertEquals(0, lowerRuleEvaluations)
     }
 
     @Test
-    fun noMatchDoesNothing() {
+    fun matchEventCarriesRuleNameSoundTitleTimeAndNotificationKey() {
+        val processor = NotificationRuleEventProcessor(nowMillis = { 42L })
+        processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(rule("chat-rule", order = 0, sound = SOUND_ONE))))
+
+        assertEquals(
+            listOf(
+                RuleMatchEvent(
+                    ruleName = "chat-rule",
+                    soundReference = SOUND_ONE,
+                    notificationTitle = "A title",
+                    matchedAtMillis = 42L,
+                    notificationKey = "notification-key",
+                    notificationVersion = notification().version(),
+                ),
+            ),
+            processor.onNotificationPosted(notification()),
+        )
+    }
+
+    @Test
+    fun matchEventExplainsWhichConditionClausesMatched() {
+        val processor = NotificationRuleEventProcessor()
+        val condition = AllOfCondition(
+            listOf(
+                TextMatchCondition(NotificationField.TITLE, TextOperator.CONTAINS, "title"),
+                CategoryMatchCondition("msg"),
+            ),
+        )
+        processor.updateRules(
+            NotificationRuleSnapshot.Loaded(
+                listOf(
+                    NotificationRule(
+                        id = "explained",
+                        name = "Explained",
+                        order = 0,
+                        enabled = true,
+                        condition = condition,
+                        action = RuleAction.PlaySound(SOUND_ONE),
+                    ),
+                ),
+            ),
+        )
+
+        val event = processor.onNotificationPosted(notification().copy(category = "msg")).single()
+
+        assertEquals(
+            listOf(
+                MatchedCondition(description = "Title contains \"title\"", evidence = "A title"),
+                MatchedCondition(description = "Category is \"msg\"", evidence = "msg"),
+            ),
+            event.matchedConditions,
+        )
+    }
+
+    @Test
+    fun noMatchProducesNoEvents() {
         val processor = loadedProcessor(rule("no-match", order = 0, sound = null, matches = false))
 
         assertTrue(processor.onNotificationPosted(notification()).isEmpty())
@@ -39,7 +96,7 @@ class NotificationRuleEventProcessorTest {
             rule("enabled", order = 1, sound = SOUND_TWO),
         )
 
-        assertEquals(listOf(SOUND_TWO), processor.onNotificationPosted(notification()))
+        assertEquals(listOf(SOUND_TWO), sounds(processor.onNotificationPosted(notification())))
     }
 
     @Test
@@ -49,15 +106,15 @@ class NotificationRuleEventProcessorTest {
         val processor = NotificationRuleEventProcessor()
         processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(first, second)))
 
-        assertEquals(listOf(SOUND_ONE), processor.onNotificationPosted(notification(key = "one")))
+        assertEquals(listOf(SOUND_ONE), sounds(processor.onNotificationPosted(notification(key = "one"))))
 
         processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(first.copy(order = 1), second.copy(order = 0))))
 
-        assertEquals(listOf(SOUND_TWO), processor.onNotificationPosted(notification(key = "two")))
+        assertEquals(listOf(SOUND_TWO), sounds(processor.onNotificationPosted(notification(key = "two"))))
     }
 
     @Test
-    fun nullSoundDoesNotPlayOrFallThroughToLowerMatchingRule() {
+    fun matchWithoutSoundIsStillRecordedAndDoesNotFallThroughToLowerMatchingRule() {
         var lowerRuleEvaluations = 0
         val processor = loadedProcessor(
             rule("winner", order = 0, sound = null),
@@ -67,7 +124,10 @@ class NotificationRuleEventProcessorTest {
             },
         )
 
-        assertTrue(processor.onNotificationPosted(notification()).isEmpty())
+        val events = processor.onNotificationPosted(notification())
+
+        assertEquals(listOf("winner"), events.map(RuleMatchEvent::ruleName))
+        assertEquals(listOf<String?>(null), sounds(events))
         assertEquals(0, lowerRuleEvaluations)
     }
 
@@ -79,7 +139,7 @@ class NotificationRuleEventProcessorTest {
             rule("winner", order = 0, sound = SOUND_ONE),
             rule("lower", order = 1, sound = SOUND_TWO),
         )
-        val winningSounds = processor.onNotificationPosted(notification())
+        val winningSounds = sounds(processor.onNotificationPosted(notification())).filterNotNull()
         val playback = SoundPlaybackEngine(
             playerFactory = playerFactory,
             audioFocus = FakeAudioFocus(),
@@ -100,12 +160,38 @@ class NotificationRuleEventProcessorTest {
         val processor = loadedProcessor(rule("always", order = 0, sound = SOUND_ONE))
         val initial = notification()
 
-        assertEquals(listOf(SOUND_ONE), processor.onNotificationPosted(initial))
+        assertEquals(listOf(SOUND_ONE), sounds(processor.onNotificationPosted(initial)))
         assertTrue(processor.onNotificationPosted(initial).isEmpty())
         assertEquals(
             listOf(SOUND_ONE),
-            processor.onNotificationPosted(initial.copy(text = "A distinct message", postedAtMillis = 2L)),
+            sounds(processor.onNotificationPosted(initial.copy(text = "A distinct message", postedAtMillis = 2L))),
         )
+    }
+
+    @Test
+    fun categoryChangeIsNotSuppressedAsDuplicate() {
+        val processor = loadedProcessor(rule("always", order = 0, sound = SOUND_ONE))
+        val initial = notification().copy(category = "msg")
+
+        assertEquals(listOf(SOUND_ONE), sounds(processor.onNotificationPosted(initial)))
+        assertEquals(
+            listOf(SOUND_ONE),
+            sounds(processor.onNotificationPosted(initial.copy(category = "email"))),
+        )
+    }
+
+    @Test
+    fun pendingNotificationsBeforeLoadAreCapped() {
+        val processor = NotificationRuleEventProcessor()
+        repeat(300) { index ->
+            assertTrue(processor.onNotificationPosted(notification(key = "k-$index")).isEmpty())
+        }
+
+        val events = processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(rule("loaded", 0, SOUND_ONE))))
+
+        assertEquals(256, events.size)
+        assertEquals("k-44", events.first().notificationKey)
+        assertEquals("k-299", events.last().notificationKey)
     }
 
     @Test
@@ -113,22 +199,49 @@ class NotificationRuleEventProcessorTest {
         val processor = loadedProcessor(rule("always", order = 0, sound = SOUND_ONE))
         val notification = notification()
 
-        assertEquals(listOf(SOUND_ONE), processor.onNotificationPosted(notification))
+        assertEquals(listOf(SOUND_ONE), sounds(processor.onNotificationPosted(notification)))
         processor.onNotificationRemoved(notification.key)
-        assertEquals(listOf(SOUND_ONE), processor.onNotificationPosted(notification))
+        assertEquals(listOf(SOUND_ONE), sounds(processor.onNotificationPosted(notification)))
     }
 
     @Test
-    fun eventsWaitUntilRoomRulesAreLoaded() {
+    fun eventsWaitUntilRoomRulesAreLoadedAndThenProduceMatchEvents() {
         val processor = NotificationRuleEventProcessor()
         val queued = notification()
 
         assertTrue(processor.onNotificationPosted(queued).isEmpty())
         assertEquals(
-            listOf(SOUND_ONE),
-            processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(rule("loaded", 0, SOUND_ONE)))),
+            listOf("loaded"),
+            processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(rule("loaded", 0, SOUND_ONE))))
+                .map(RuleMatchEvent::ruleName),
         )
     }
+
+    @Test
+    fun ruleWithoutSoundUsesDefaultSoundWhenOneIsSet() {
+        val processor = NotificationRuleEventProcessor(defaultSoundReference = { SOUND_TWO })
+        processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(rule("plain", order = 0, sound = null))))
+
+        assertEquals(listOf<String?>(SOUND_TWO), sounds(processor.onNotificationPosted(notification())))
+    }
+
+    @Test
+    fun ruleWithOwnSoundIgnoresDefaultSound() {
+        val processor = NotificationRuleEventProcessor(defaultSoundReference = { SOUND_TWO })
+        processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(rule("own", order = 0, sound = SOUND_ONE))))
+
+        assertEquals(listOf<String?>(SOUND_ONE), sounds(processor.onNotificationPosted(notification())))
+    }
+
+    @Test
+    fun ruleWithoutSoundStaysNullWhenNoDefaultIsSet() {
+        val processor = NotificationRuleEventProcessor(defaultSoundReference = { null })
+        processor.updateRules(NotificationRuleSnapshot.Loaded(listOf(rule("plain", order = 0, sound = null))))
+
+        assertEquals(listOf<String?>(null), sounds(processor.onNotificationPosted(notification())))
+    }
+
+    private fun sounds(events: List<RuleMatchEvent>): List<String?> = events.map(RuleMatchEvent::soundReference)
 
     private fun loadedProcessor(vararg rules: NotificationRule) =
         NotificationRuleEventProcessor().apply {
@@ -202,3 +315,4 @@ class NotificationRuleEventProcessorTest {
         const val SOUND_TWO = "content://example.documents/document/audio%3A2"
     }
 }
+

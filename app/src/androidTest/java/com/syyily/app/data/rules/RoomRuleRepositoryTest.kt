@@ -13,6 +13,7 @@ import com.syyily.app.domain.rules.RuleAction
 import com.syyily.app.domain.rules.TextMatchCondition
 import com.syyily.app.domain.rules.TextOperator
 import com.syyily.app.domain.model.CapturedNotification
+import com.syyily.app.domain.model.RuleMatchEvent
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -127,14 +128,15 @@ class RoomRuleRepositoryTest {
         processor.updateRules(NotificationRuleSnapshot.Loaded(repository.rules.first()))
         assertEquals(
             listOf("content://example.documents/document/audio%3A1"),
-            processor.onNotificationPosted(notification),
+            processor.onNotificationPosted(notification).map(RuleMatchEvent::soundReference),
         )
 
         repository.reorder(listOf("second", "first"))
         processor.updateRules(NotificationRuleSnapshot.Loaded(repository.rules.first()))
         assertEquals(
             listOf("content://example.documents/document/audio%3A2"),
-            processor.onNotificationPosted(notification.copy(key = "room-integration-test-reordered")),
+            processor.onNotificationPosted(notification.copy(key = "room-integration-test-reordered"))
+                .map(RuleMatchEvent::soundReference),
         )
     }
 

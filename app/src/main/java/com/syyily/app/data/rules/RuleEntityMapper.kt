@@ -2,6 +2,7 @@ package com.syyily.app.data.rules
 
 import com.syyily.app.domain.rules.AllOfCondition
 import com.syyily.app.domain.rules.AnyOfCondition
+import com.syyily.app.domain.rules.CategoryMatchCondition
 import com.syyily.app.domain.rules.CountMatchCondition
 import com.syyily.app.domain.rules.NotificationField
 import com.syyily.app.domain.rules.NotificationRule
@@ -10,6 +11,7 @@ import com.syyily.app.domain.rules.NumericComparison
 import com.syyily.app.domain.rules.RuleAction
 import com.syyily.app.domain.rules.TextMatchCondition
 import com.syyily.app.domain.rules.TextOperator
+import com.syyily.app.domain.rules.TimeWindowCondition
 import com.syyily.app.domain.rules.CountUnit
 import java.util.UUID
 
@@ -112,6 +114,22 @@ class RuleEntityMapper {
                 numericComparison = condition.comparison.name,
                 expectedCount = condition.expected,
             )
+            is CategoryMatchCondition -> RuleConditionNodeEntity(
+                nodeId = nodeId,
+                ruleId = ruleId,
+                parentNodeId = parentNodeId,
+                childOrder = childOrder,
+                nodeType = NODE_CATEGORY,
+                expectedText = condition.expected,
+            )
+            is TimeWindowCondition -> RuleConditionNodeEntity(
+                nodeId = nodeId,
+                ruleId = ruleId,
+                parentNodeId = parentNodeId,
+                childOrder = childOrder,
+                nodeType = NODE_TIME_WINDOW,
+                expectedText = "${condition.start}-${condition.end}",
+            )
             else -> throw IllegalArgumentException(
                 "Unsupported condition type: ${condition::class.qualifiedName}",
             )
@@ -162,6 +180,21 @@ class RuleEntityMapper {
                     expected = requireNotNull(node.expectedCount) { "Count condition has no count." },
                 )
             }
+            NODE_CATEGORY -> {
+                require(children.isEmpty()) { "A category condition cannot have child nodes." }
+                CategoryMatchCondition(
+                    expected = requireNotNull(node.expectedText) { "Category condition has no value." },
+                )
+            }
+            NODE_TIME_WINDOW -> {
+                require(children.isEmpty()) { "A time window condition cannot have child nodes." }
+                val parts = requireNotNull(node.expectedText) { "Time window has no value." }
+                    .split("-")
+                require(parts.size == 2 && parts.all(TimeWindowCondition::isValidTime)) {
+                    "Stored time window is not in HH:mm-HH:mm format."
+                }
+                TimeWindowCondition(start = parts[0], end = parts[1])
+            }
             else -> throw IllegalArgumentException("Unknown condition node type: ${node.nodeType}")
         }
     }
@@ -181,6 +214,8 @@ class RuleEntityMapper {
         const val NODE_ANY = "ANY"
         const val NODE_TEXT = "TEXT"
         const val NODE_COUNT = "COUNT"
+        const val NODE_CATEGORY = "CATEGORY"
+        const val NODE_TIME_WINDOW = "TIME_WINDOW"
         const val MAX_TREE_DEPTH = 32
     }
 }

@@ -24,6 +24,12 @@ class InMemoryNotificationRepository : NotificationRepository {
         }
     }
 
+    override fun clear() {
+        synchronized(lock) {
+            mutableNotifications.value = emptyList()
+        }
+    }
+
     private companion object {
         const val MAX_ITEMS = 50
     }

@@ -2,6 +2,7 @@ package com.syyily.app.data.rules
 
 import com.syyily.app.domain.rules.AllOfCondition
 import com.syyily.app.domain.rules.AnyOfCondition
+import com.syyily.app.domain.rules.CategoryMatchCondition
 import com.syyily.app.domain.rules.CountMatchCondition
 import com.syyily.app.domain.rules.CountUnit
 import com.syyily.app.domain.rules.NotificationField
@@ -10,6 +11,7 @@ import com.syyily.app.domain.rules.NumericComparison
 import com.syyily.app.domain.rules.RuleAction
 import com.syyily.app.domain.rules.TextMatchCondition
 import com.syyily.app.domain.rules.TextOperator
+import com.syyily.app.domain.rules.TimeWindowCondition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -80,6 +82,51 @@ class RuleEntityMapperTest {
             rule,
             mapper.toDomain(persisted.rule, persisted.conditionNodes),
         )
+    }
+
+    @Test
+    fun categoryAndTimeWindowConditionsRoundTripThroughNodeColumns() {
+        val rule = NotificationRule(
+            id = "new-conditions",
+            name = "Night messages",
+            order = 0,
+            enabled = true,
+            condition = AllOfCondition(
+                listOf(
+                    CategoryMatchCondition("msg"),
+                    TimeWindowCondition(start = "22:00", end = "07:00"),
+                ),
+            ),
+            action = RuleAction.PlaySound(null),
+        )
+
+        val persisted = mapper.toEntities(rule)
+
+        assertEquals(
+            listOf("CATEGORY", "TIME_WINDOW"),
+            persisted.conditionNodes.drop(1).map { it.nodeType },
+        )
+        assertEquals("22:00-07:00", persisted.conditionNodes[2].expectedText)
+        assertEquals(rule, mapper.toDomain(persisted.rule, persisted.conditionNodes))
+    }
+
+    @Test
+    fun storedTimeWindowWithInvalidFormatIsRejected() {
+        val persisted = mapper.toEntities(
+            NotificationRule(
+                id = "bad-window",
+                name = "Bad window",
+                order = 0,
+                enabled = true,
+                condition = TimeWindowCondition(start = "22:00", end = "07:00"),
+                action = RuleAction.PlaySound(null),
+            ),
+        )
+        val corruptedNodes = persisted.conditionNodes.map { it.copy(expectedText = "25:00-07:00") }
+
+        val error = runCatching { mapper.toDomain(persisted.rule, corruptedNodes) }.exceptionOrNull()
+
+        assertEquals(IllegalArgumentException::class.java, error?.javaClass)
     }
 
     @Test

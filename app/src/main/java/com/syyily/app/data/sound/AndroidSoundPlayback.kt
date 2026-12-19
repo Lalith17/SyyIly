@@ -42,10 +42,11 @@ class AndroidMediaPlayerAdapter(context: Context) : SoundPlayer {
 }
 
 class AndroidAudioFocusController(context: Context) : SoundAudioFocus {
-    private val audioManager = context.getSystemService(AudioManager::class.java)
+    private val audioManager: AudioManager? = context.getSystemService(AudioManager::class.java)
     private var focusRequest: AudioFocusRequest? = null
 
     override fun request(onFocusLost: () -> Unit): Boolean {
+        val manager = audioManager ?: return false
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -57,12 +58,16 @@ class AndroidAudioFocusController(context: Context) : SoundAudioFocus {
                 if (change != AudioManager.AUDIOFOCUS_GAIN) onFocusLost()
             }
             .build()
-        focusRequest = request
-        return audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        val granted = manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (granted) {
+            focusRequest = request
+        }
+        return granted
     }
 
     override fun abandon() {
-        focusRequest?.let(audioManager::abandonAudioFocusRequest)
+        val request = focusRequest ?: return
         focusRequest = null
+        audioManager?.abandonAudioFocusRequest(request)
     }
 }

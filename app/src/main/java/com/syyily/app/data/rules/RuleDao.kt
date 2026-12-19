@@ -17,6 +17,10 @@ interface RuleDao {
     @Query("SELECT * FROM rules ORDER BY orderIndex ASC, id ASC")
     fun observeRulesWithConditions(): Flow<List<RuleWithConditionNodes>>
 
+    @Transaction
+    @Query("SELECT * FROM rules ORDER BY orderIndex ASC, id ASC")
+    suspend fun getRulesWithConditions(): List<RuleWithConditionNodes>
+
     @Query("SELECT * FROM rules WHERE id = :id")
     suspend fun getRule(id: String): RuleEntity?
 

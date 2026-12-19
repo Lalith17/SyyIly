@@ -45,6 +45,18 @@ object RuleValidator {
             is CountMatchCondition -> {
                 if (condition.expected < 0) errors += "A count cannot be negative."
             }
+            is CategoryMatchCondition -> {
+                if (condition.expected.isBlank()) errors += "Enter a notification category."
+            }
+            is TimeWindowCondition -> {
+                if (!TimeWindowCondition.isValidTime(condition.start) ||
+                    !TimeWindowCondition.isValidTime(condition.end)
+                ) {
+                    errors += "Times must use the HH:mm format, for example 22:00."
+                } else if (condition.start == condition.end) {
+                    errors += "The start and end times must be different."
+                }
+            }
             else -> errors += "This condition type cannot be saved."
         }
     }

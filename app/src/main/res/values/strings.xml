@@ -1,3 +1,106 @@
 <resources>
     <string name="app_name">SyyIly</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_rules">Rules</string>
+    <string name="nav_history">History</string>
+
+    <!-- Common -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_preview">Preview</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_save">Save</string>
+    <string name="action_saving">Saving…</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_stop">Stop</string>
+
+    <!-- Home -->
+    <string name="home_subtitle_has_rules">Decide how each notification is handled.</string>
+    <string name="home_subtitle_empty">Create a rule to decide how notifications are handled.</string>
+    <string name="home_manage_rules">Manage rules</string>
+    <string name="home_add_rule">Add rule</string>
+    <string name="home_sound_library">Sound library</string>
+    <string name="home_overview_title">Overview</string>
+    <string name="home_overview_active_rules">%1$d of %2$d rules active</string>
+    <string name="home_overview_last_match">Last match: %1$s · %2$s</string>
+    <string name="home_overview_no_matches">No matches yet.</string>
+
+    <!-- Sound Library -->
+    <string name="sound_library_title">Sound library</string>
+    <string name="sound_library_default_title">Default sound</string>
+    <string name="sound_library_none">None</string>
+    <string name="sound_library_builtin">Built-in sounds</string>
+    <string name="sound_library_picked">Previously picked</string>
+    <string name="sound_library_pick_file">Pick file</string>
+    <string name="sound_library_picked_empty">Sounds you pick will appear here.</string>
+    <string name="sound_library_default_badge">Default</string>
+    <string name="sound_library_set_default">Set default</string>
+
+    <!-- Monitoring / History -->
+    <string name="history_title">History</string>
+    <string name="history_notification_access">Notification access</string>
+    <string name="history_status_on">On</string>
+    <string name="history_status_off">Off</string>
+    <string name="history_captured">Captured</string>
+    <string name="history_captured_empty">No notifications captured yet.</string>
+    <string name="history_details_title">Notification details</string>
+    <string name="history_matched_header">Matched</string>
+    <string name="history_no_condition_details">No condition details recorded.</string>
+    <string name="history_no_title">No title available</string>
+
+    <!-- Rules Dashboard -->
+    <string name="rules_title">Rules</string>
+    <string name="rules_new_rule">New rule</string>
+    <string name="rules_more_options">More options</string>
+    <string name="rules_export">Export rules</string>
+    <string name="rules_import">Import rules</string>
+    <string name="rules_order_hint">Checked top to bottom. The first match wins.</string>
+    <string name="rules_empty_title">No rules yet</string>
+    <string name="rules_empty_subtitle">Add a rule to decide which notifications it matches.</string>
+    <string name="rules_delete_title">Delete rule?</string>
+    <string name="rules_delete_message">“%1$s” will be permanently deleted.</string>
+    <string name="rules_sound_prefix">Sound: %1$s</string>
+    <string name="rules_default_sound">Default sound</string>
+    <string name="rules_loading">Loading…</string>
+    <string name="rules_off">Off</string>
+    <string name="rules_move_up">Move rule up</string>
+    <string name="rules_move_down">Move rule down</string>
+    <string name="rules_enable_switch">Enable %1$s</string>
+    <string name="rules_more_actions">More actions for %1$s</string>
+
+    <!-- Rule Editor -->
+    <string name="editor_new_rule">New rule</string>
+    <string name="editor_edit_rule">Edit rule</string>
+    <string name="editor_rule_name">Rule name</string>
+    <string name="editor_conditions">Conditions</string>
+    <string name="editor_sound">Sound</string>
+    <string name="editor_sound_uses_default">Uses the default sound.</string>
+    <string name="editor_sound_none">No custom sound selected.</string>
+    <string name="editor_sound_checking">Checking selected sound…</string>
+    <string name="editor_sound_unavailable">Selected sound is unavailable.</string>
+    <string name="editor_choose_sound">Choose sound</string>
+    <string name="editor_change_sound">Change</string>
+    <string name="editor_choose_sound_title">Choose a sound</string>
+    <string name="editor_pick_new_file">Pick a new file</string>
+    <string name="editor_match_all">Match all (AND)</string>
+    <string name="editor_match_any">Match any (OR)</string>
+    <string name="editor_switch_and_or">Switch AND/OR</string>
+    <string name="editor_empty_group_hint">Add at least one condition to this group.</string>
+    <string name="editor_add_condition_or_group">Add condition or group</string>
+    <string name="editor_text_condition">Text condition</string>
+    <string name="editor_count_condition">Count condition</string>
+    <string name="editor_category_condition">Category condition</string>
+    <string name="editor_time_window">Time window</string>
+    <string name="editor_case_sensitive">Case-sensitive</string>
+    <string name="editor_case_sensitive_switch">Case-sensitive matching</string>
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard_message">Your unsaved changes to this rule will be lost.</string>
+    <string name="editor_discard_confirm">Discard</string>
+    <string name="editor_keep_editing">Keep editing</string>
 </resources>

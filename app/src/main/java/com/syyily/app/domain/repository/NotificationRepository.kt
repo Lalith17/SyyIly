@@ -9,4 +9,6 @@ interface NotificationRepository {
     fun upsert(notification: CapturedNotification)
 
     fun remove(key: String)
+
+    fun clear()
 }

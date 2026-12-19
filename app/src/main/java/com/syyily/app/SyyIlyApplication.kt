@@ -3,9 +3,14 @@ package com.syyily.app
 import android.app.Application
 import androidx.room.Room
 import com.syyily.app.data.notification.InMemoryNotificationRepository
+import com.syyily.app.data.notification.InMemoryRuleMatchHistory
+import com.syyily.app.data.sound.BundledSounds
+import com.syyily.app.data.sound.SharedPreferencesKeyValueStore
+import com.syyily.app.data.sound.SoundLibrary
 import com.syyily.app.data.rules.RoomRuleRepository
 import com.syyily.app.data.rules.RuleDatabase
 import com.syyily.app.domain.repository.NotificationRepository
+import com.syyily.app.domain.repository.RuleMatchHistory
 import com.syyily.app.domain.repository.RuleRepository
 import com.syyily.app.domain.rules.NotificationRuleSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +34,19 @@ class SyyIlyApplication : Application() {
 
     val notificationRepository: NotificationRepository by lazy {
         InMemoryNotificationRepository()
+    }
+
+    val soundLibrary: SoundLibrary by lazy {
+        SoundLibrary(
+            SharedPreferencesKeyValueStore(
+                getSharedPreferences(SoundLibrary.PREFERENCES_NAME, MODE_PRIVATE),
+            ),
+            bundled = BundledSounds.entries(packageName),
+        )
+    }
+
+    val ruleMatchHistory: RuleMatchHistory by lazy {
+        InMemoryRuleMatchHistory()
     }
 
     val ruleRepository: RuleRepository by lazy {

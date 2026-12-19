@@ -2,9 +2,9 @@ package com.syyily.app.service
 
 import android.app.Notification
 import android.app.Notification.MessagingStyle
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.BadParcelableException
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.syyily.app.SyyIlyApplication
@@ -12,6 +12,7 @@ import com.syyily.app.data.sound.AndroidAudioFocusController
 import com.syyily.app.data.sound.AndroidMediaPlayerAdapter
 import com.syyily.app.data.sound.SoundPlaybackEngine
 import com.syyily.app.domain.model.CapturedNotification
+import com.syyily.app.domain.model.RuleMatchEvent
 import com.syyily.app.domain.rules.NotificationRuleEventProcessor
 import com.syyily.app.domain.rules.NotificationRuleSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +42,9 @@ class NotificationCaptureService : NotificationListenerService() {
 
         serviceScope.launch {
             val app = application as SyyIlyApplication
-            val processor = NotificationRuleEventProcessor()
+            val processor = NotificationRuleEventProcessor(
+                defaultSoundReference = { app.soundLibrary.defaultReference() },
+            )
             launch {
                 app.notificationRuleSnapshot.collect { snapshot ->
                     commands.send(ServiceCommand.RulesChanged(snapshot))
@@ -50,10 +53,10 @@ class NotificationCaptureService : NotificationListenerService() {
             for (command in commands) {
                 when (command) {
                     is ServiceCommand.RulesChanged -> {
-                        playSounds(processor.updateRules(command.snapshot))
+                        handleMatches(processor.updateRules(command.snapshot))
                     }
                     is ServiceCommand.NotificationPosted -> {
-                        playSounds(processor.onNotificationPosted(command.notification))
+                        handleMatches(processor.onNotificationPosted(command.notification))
                     }
                     is ServiceCommand.NotificationRemoved -> {
                         processor.onNotificationRemoved(command.key)
@@ -63,12 +66,21 @@ class NotificationCaptureService : NotificationListenerService() {
         }
     }
 
-    override fun onNotificationPosted(statusBarNotification: StatusBarNotification) {
-        val packageName = statusBarNotification.packageName
-        val notification = statusBarNotification.notification
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        requestRebind(ComponentName(this, NotificationCaptureService::class.java))
+    }
+
+    override fun onNotificationPosted(statusBarNotification: StatusBarNotification?) {
+        val sbn = statusBarNotification ?: return
+        val packageName = sbn.packageName ?: return
+        val key = sbn.key ?: return
+        val notification = sbn.notification ?: return
+        // Group summaries repeat the notifications they bundle, so capturing them shows duplicates.
+        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         val extras = try {
             notification.extras
-        } catch (_: BadParcelableException) {
+        } catch (_: RuntimeException) {
             null
         }
 
@@ -77,21 +89,23 @@ class NotificationCaptureService : NotificationListenerService() {
         val sender = extras?.let(::extractSender)
 
         val capturedNotification = CapturedNotification(
-            key = statusBarNotification.key,
+            key = key,
             packageName = packageName,
             applicationLabel = getApplicationLabel(packageName),
             title = title,
             text = text,
-            postedAtMillis = statusBarNotification.postTime,
+            postedAtMillis = sbn.postTime,
             sender = sender,
+            category = notification.category?.takeIf { it.isNotBlank() },
         )
         (application as SyyIlyApplication).notificationRepository.upsert(capturedNotification)
         commands.trySend(ServiceCommand.NotificationPosted(capturedNotification))
     }
 
-    override fun onNotificationRemoved(statusBarNotification: StatusBarNotification) {
-        (application as SyyIlyApplication).notificationRepository.remove(statusBarNotification.key)
-        commands.trySend(ServiceCommand.NotificationRemoved(statusBarNotification.key))
+    override fun onNotificationRemoved(statusBarNotification: StatusBarNotification?) {
+        val key = statusBarNotification?.key ?: return
+        (application as SyyIlyApplication).notificationRepository.remove(key)
+        commands.trySend(ServiceCommand.NotificationRemoved(key))
     }
 
     override fun onDestroy() {
@@ -101,10 +115,14 @@ class NotificationCaptureService : NotificationListenerService() {
         super.onDestroy()
     }
 
-    private suspend fun playSounds(references: List<String>) {
-        references.forEach { reference ->
-            withContext(Dispatchers.Main.immediate) {
-                playbackEngine.play(reference)
+    private suspend fun handleMatches(events: List<RuleMatchEvent>) {
+        val history = (application as SyyIlyApplication).ruleMatchHistory
+        events.forEach { event ->
+            history.record(event)
+            event.soundReference?.let { reference ->
+                withContext(Dispatchers.Main.immediate) {
+                    playbackEngine.play(reference)
+                }
             }
         }
     }
@@ -152,9 +170,7 @@ class NotificationCaptureService : NotificationListenerService() {
     private inline fun safelyReadNotificationField(read: () -> String?): String? {
         return try {
             read()
-        } catch (_: BadParcelableException) {
-            null
-        } catch (_: ClassCastException) {
+        } catch (_: RuntimeException) {
             null
         }
     }

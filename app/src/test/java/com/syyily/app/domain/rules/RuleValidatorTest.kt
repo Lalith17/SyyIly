@@ -55,6 +55,31 @@ class RuleValidatorTest {
         )
     }
 
+    @Test
+    fun rejectsBlankCategoryAndInvalidTimeWindows() {
+        val blankCategory = validRule().copy(condition = CategoryMatchCondition(" "))
+        val badFormat = validRule().copy(condition = TimeWindowCondition("9:00", "17:00"))
+        val sameTimes = validRule().copy(condition = TimeWindowCondition("08:00", "08:00"))
+
+        assertTrue(RuleValidator.validate(blankCategory).any { it.contains("category") })
+        assertTrue(RuleValidator.validate(badFormat).any { it.contains("HH:mm") })
+        assertTrue(RuleValidator.validate(sameTimes).any { it.contains("different") })
+    }
+
+    @Test
+    fun acceptsOvernightAndCategoryConditions() {
+        val rule = validRule().copy(
+            condition = AllOfCondition(
+                listOf(
+                    CategoryMatchCondition("msg"),
+                    TimeWindowCondition("22:00", "07:00"),
+                ),
+            ),
+        )
+
+        assertTrue(RuleValidator.validate(rule).isEmpty())
+    }
+
     private fun validRule() = NotificationRule(
         id = "rule",
         name = "Messages",

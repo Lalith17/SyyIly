@@ -13,6 +13,13 @@ class SoundReferenceTest {
     }
 
     @Test
+    fun acceptsBundledAndroidResourceUris() {
+        val reference = "android.resource://com.syyily.app/raw/sound_chime"
+
+        assertEquals(reference, SoundReference.validate(reference))
+    }
+
+    @Test
     fun rejectsMalformedAndNonContentReferences() {
         listOf("", "not-a-uri", "file:///sdcard/music.mp3", "content://").forEach { reference ->
             assertThrows(IllegalArgumentException::class.java) {

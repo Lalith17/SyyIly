@@ -10,7 +10,11 @@ object SoundReference {
         } catch (_: URISyntaxException) {
             throw IllegalArgumentException("The selected sound reference is invalid.")
         }
-        require(uri.scheme.equals("content", ignoreCase = true) && !uri.rawAuthority.isNullOrBlank()) {
+        val scheme = uri.scheme.orEmpty()
+        require(
+            (scheme.equals("content", ignoreCase = true) || scheme.equals(BundledSounds.SCHEME, ignoreCase = true)) &&
+                !uri.rawAuthority.isNullOrBlank(),
+        ) {
             "The selected sound reference is invalid."
         }
         return reference
